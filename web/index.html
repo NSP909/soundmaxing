@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Soundbar — Sing & Compare</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="topbar">
+        <h1>🎤 Soundbar</h1>
+        <div id="loaders">
+          <label class="songpick">
+            🎵 Song
+            <select id="songSelect" title="Switch between songs" hidden></select>
+          </label>
+          <label class="filebtn">
+            Instrumental
+            <input id="instrumentalInput" type="file" accept="audio/*" hidden />
+          </label>
+          <label class="filebtn">
+            song.json
+            <input id="songInput" type="file" accept="application/json,.json" hidden />
+          </label>
+          <span id="loadStatus" class="muted">load instrumental + song.json…</span>
+        </div>
+      </header>
+
+      <main>
+        <canvas id="roll"></canvas>
+        <div id="lyrics"></div>
+      </main>
+
+      <footer id="transport">
+        <button id="playBtn" disabled>▶ Play</button>
+        <button id="stopBtn" title="End the session here and review what you sang" disabled>⏹ Stop &amp; review</button>
+        <button id="replayBtn" title="Replay your recording with the pitch lines" hidden>↻ Replay</button>
+        <input id="voiceVol" type="range" min="0" max="8" step="0.1" value="3" title="Your recorded-voice volume on replay: 300%" hidden />
+        <button id="saveBtn" title="Download your recording as an audio file" hidden>⤓ Save</button>
+        <button id="micBtn" disabled>🎙 Enable mic</button>
+        <button id="tunerBtn" title="Warm up: match your voice to a target note">🎯 Tuner</button>
+        <button id="analyzerBtn" title="Analyze your natural voice quality (timbre)">🔬 Voice check</button>
+        <button id="sectionsBtn" title="Practice a selected section of the song" disabled>🎚 Sections</button>
+        <button id="guideBtn" title="Play the original vocals along with the instrumental" hidden>🎵 Guide vocals</button>
+        <input id="guideVol" type="range" min="0" max="4" step="0.05" value="1.5" title="Guide vocal volume: 150%" hidden />
+        <span id="guideSync" class="guide-sync" title="Nudge the guide vocal into sync with the instrumental" hidden>
+          <button id="guideSyncDown" title="Guide vocal later (−20 ms)">−</button>
+          <span id="guideSyncOut" class="mono">0&#8202;ms</span>
+          <button id="guideSyncUp" title="Guide vocal earlier (+20 ms)">+</button>
+        </span>
+        <input id="seek" type="range" min="0" max="1000" value="0" disabled />
+        <span id="time" class="mono">0:00 / 0:00</span>
+
+        <div class="settings">
+          <label title="Instrumental playback volume">
+            Track vol <output id="volOut">100</output>%
+            <input id="vol" type="range" min="0" max="150" step="5" value="100" />
+          </label>
+          <label title="Amplify your mic for pitch detection">
+            Mic boost <output id="boostOut">1.0</output>×
+            <input id="boost" type="range" min="1" max="20" step="0.5" value="1" />
+          </label>
+          <label title="Transpose the reference by whole octaves to match your vocal range">
+            Octave <output id="octOut">0</output>
+            <input id="oct" type="range" min="-2" max="2" step="1" value="0" />
+          </label>
+          <label title="Cents deviation that counts as an error">
+            Tolerance <output id="tolOut">50</output>¢
+            <input id="tol" type="range" min="20" max="200" step="5" value="50" />
+          </label>
+          <label title="Shift live pitch in time to compensate for mic latency">
+            Mic latency <output id="latOut">0</output>ms
+            <input id="lat" type="range" min="-200" max="400" step="10" value="0" />
+          </label>
+          <label title="Seconds of timeline visible">
+            Zoom <output id="zoomOut">6.0</output>s
+            <input id="zoom" type="range" min="3" max="14" step="0.5" value="6" />
+          </label>
+        </div>
+
+        <span id="accuracy" class="mono"></span>
+      </footer>
+
+      <section id="summary" hidden>
+        <h2>Session summary <button id="closeSummary">✕</button></h2>
+        <div id="summaryBody"></div>
+      </section>
+
+      <section id="tuner" hidden>
+        <div class="tuner-head">
+          <h2>🎯 Tuner</h2>
+          <label>Target note <select id="tunerTarget"></select></label>
+          <button id="tunerMic">🎙 Enable mic</button>
+          <button id="closeTuner">✕ Done</button>
+        </div>
+        <div class="tuner-body">
+          <div id="tunerNote" class="tuner-note">—</div>
+          <div id="tunerCents" class="tuner-cents">sing to begin</div>
+          <div class="tuner-meter">
+            <div class="tuner-ticks"><span></span><span></span><span class="mid"></span><span></span><span></span></div>
+            <div id="tunerNeedle" class="tuner-needle"></div>
+          </div>
+          <div id="tunerHint" class="tuner-hint">Enable the mic, then sing and match the needle to the center.</div>
+        </div>
+      </section>
+
+      <section id="analyzer" hidden>
+        <div class="va-head">
+          <h2>🔬 Voice check</h2>
+          <span class="muted">measures your instrument's tone — not pitch or musicality</span>
+          <button id="closeAnalyzer">✕ Done</button>
+        </div>
+
+        <!-- Intro -->
+        <div id="vaIntro" class="va-stage">
+          <div class="va-intro-card">
+            <p class="va-lead">This rates the <b>natural acoustics</b> of your voice — its ring,
+              clarity, and richness — from one relaxed sustained note.</p>
+            <ul class="va-steps">
+              <li>Sing a comfortable mid-range <b>“ah”</b> — the easiest note in your range.</li>
+              <li><b>Medium volume, fully relaxed.</b> Don't push — a good instrument sounds full even easy.</li>
+              <li>Hold it steady for ~3 seconds while it listens.</li>
+            </ul>
+            <p class="va-fine">Pitch accuracy is ignored on purpose — that's the trainable part.
+              For best results use a dry, unprocessed signal (no reverb).</p>
+            <div class="va-actions">
+              <button id="vaMic">🎙 Enable mic</button>
+              <button id="vaStart" class="va-primary" disabled>● Start the test</button>
+            </div>
+            <div id="vaIntroHint" class="va-hint">Enable your mic to begin.</div>
+          </div>
+        </div>
+
+        <!-- Capture -->
+        <div id="vaCapture" class="va-stage" hidden>
+          <div class="va-big">Hold an “ah” 🎤</div>
+          <div id="vaCaptureHint" class="va-cents">Hold a steady “ah”…</div>
+          <div class="va-progress"><div id="vaProgressFill" class="va-progress-fill"></div></div>
+          <div class="va-hint">Relaxed, medium volume, one steady note.</div>
+        </div>
+
+        <!-- Results -->
+        <div id="vaDone" class="va-stage" hidden>
+          <div class="va-result-head">
+            <div class="va-score-wrap">
+              <div id="vaScore" class="va-score">—</div>
+              <div class="va-score-cap">instrument</div>
+            </div>
+            <div class="va-result-text">
+              <div id="vaVerdict" class="va-verdict"></div>
+              <div class="va-note-line">measured on <span id="vaNote" class="mono">—</span></div>
+              <div id="vaBlurb" class="va-blurb"></div>
+            </div>
+          </div>
+          <div id="vaMetrics" class="va-metrics"></div>
+          <div class="va-actions">
+            <button id="vaAgain" class="va-primary">↻ Test again</button>
+            <button id="vaClose">✕ Done</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="sections" hidden>
+        <div class="sections-head">
+          <h2>🎚 Practice a section</h2>
+          <label title="Extra time to play before the first selected line">
+            Start buffer <output id="startBufOut">1.0</output>s
+            <input id="startBuf" type="range" min="0" max="5" step="0.5" value="1" />
+          </label>
+          <label title="Extra time to keep playing after the last selected line">
+            End buffer <output id="endBufOut">1.0</output>s
+            <input id="endBuf" type="range" min="0" max="5" step="0.5" value="1" />
+          </label>
+          <button id="closeSections">✕ Done</button>
+        </div>
+        <p id="sectionHint" class="sections-hint">Click a lyric to set the <b>start</b>, then click another to set the <b>end</b>.</p>
+        <div id="sectionList" class="section-list"></div>
+        <div class="sections-foot">
+          <span id="sectionRange" class="muted">No section selected</span>
+          <button id="clearSection" title="Clear the selection">Clear</button>
+          <button id="practiceBtn" disabled>▶ Practice this section</button>
+        </div>
+      </section>
+
+      <section id="practice" hidden>
+        <header class="pr-head">
+          <span class="pr-tag">🎚 Practice</span>
+          <span id="prLabel" class="pr-label"></span>
+          <span id="prWindow" class="mono muted"></span>
+          <button id="prExit" title="Back to the full song">✕ Exit</button>
+        </header>
+
+        <!-- Stage 1: find the starting note -->
+        <div id="prBase" class="pr-stage pr-base">
+          <div class="pr-step">Step 1 · Find your starting note</div>
+          <div id="prBaseNote" class="pr-bignote">—</div>
+          <div id="prBaseCents" class="pr-cents">enable your mic to begin</div>
+          <div class="tuner-meter">
+            <div class="tuner-ticks"><span></span><span></span><span class="mid"></span><span></span><span></span></div>
+            <div id="prNeedle" class="tuner-needle"></div>
+          </div>
+          <div class="pr-hold"><div id="prHoldFill" class="pr-hold-fill"></div></div>
+          <div class="pr-actions">
+            <button id="prTone">🔊 Hear note</button>
+            <button id="prBaseMic">🎙 Enable mic</button>
+            <button id="prSkip" class="pr-link">Skip →</button>
+          </div>
+          <div id="prBaseHint" class="pr-hint">Match the note and hold it steady to begin.</div>
+        </div>
+
+        <!-- Stage 2: sing the section -->
+        <div id="prSing" class="pr-stage pr-sing" hidden>
+          <canvas id="pRoll"></canvas>
+          <div id="prLyric" class="pr-lyric"></div>
+          <div class="pr-singbar">
+            <button id="prPlay">▶ Start</button>
+            <button id="prGuide" title="Play the original vocals as a guide" hidden>🎵 Guide vocals</button>
+            <input id="prGuideVol" type="range" min="0" max="4" step="0.05" value="1.5" title="Guide vocal volume: 150%" hidden />
+            <span id="prGuideSync" class="guide-sync" title="Nudge the guide vocal into sync with the instrumental" hidden>
+              <button id="prGuideSyncDown" title="Guide vocal later (−20 ms)">−</button>
+              <span id="prGuideSyncOut" class="mono">0&#8202;ms</span>
+              <button id="prGuideSyncUp" title="Guide vocal earlier (+20 ms)">+</button>
+            </span>
+            <span id="prTime" class="mono muted"></span>
+            <span id="prLiveAcc" class="mono"></span>
+            <div class="pr-settings">
+              <label title="Slow the song down (pitch preserved) to sharpen tricky passages">
+                Speed <output id="prSpeedOut">1.0</output>×
+                <input id="prSpeed" type="range" min="0.5" max="1" step="0.05" value="1" />
+              </label>
+              <label title="Instrumental playback volume">
+                Track vol <output id="prVolOut">100</output>%
+                <input id="prVol" type="range" min="0" max="150" step="5" value="100" />
+              </label>
+              <label title="Amplify your mic for pitch detection">
+                Mic boost <output id="prBoostOut">1.0</output>×
+                <input id="prBoost" type="range" min="1" max="20" step="0.5" value="1" />
+              </label>
+              <label title="Transpose the reference by whole octaves to match your range">
+                Octave <output id="prOctOut">0</output>
+                <input id="prOct" type="range" min="-2" max="2" step="1" value="0" />
+              </label>
+              <label title="Cents deviation that counts as an error">
+                Tolerance <output id="prTolOut">50</output>¢
+                <input id="prTol" type="range" min="20" max="200" step="5" value="50" />
+              </label>
+              <label title="Shift live pitch in time to compensate for mic latency">
+                Mic latency <output id="prLatOut">0</output>ms
+                <input id="prLat" type="range" min="-200" max="400" step="10" value="0" />
+              </label>
+              <label title="Seconds of timeline visible">
+                Zoom <output id="prZoomOut">6.0</output>s
+                <input id="prZoom" type="range" min="3" max="14" step="0.5" value="6" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage 3: instant score + repeat -->
+        <div id="prScore" class="pr-stage pr-score" hidden>
+          <div class="pr-step">Step 3 · Your take</div>
+          <div id="prScorePct" class="pr-score-pct">—</div>
+          <div id="prScoreSub" class="pr-score-sub"></div>
+          <div id="prScoreBody" class="pr-score-body"></div>
+          <div class="pr-actions">
+            <button id="prAgain" class="pr-primary">🔁 Sing again</button>
+            <button id="prReplay" hidden>↻ Replay my take</button>
+            <input id="prVoiceVol" type="range" min="0" max="8" step="0.1" value="3" title="Your recorded-voice volume on replay: 300%" hidden />
+            <button id="prRebase">🎯 Base note</button>
+            <button id="prExit2">✕ Exit</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

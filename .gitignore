@@ -1,0 +1,28 @@
+# --- copyrighted material: never commit songs or their lyrics ---------------
+# raw downloads, scratch audio and lyric files dropped in the repo root
+/downloads/
+/old/
+/data/
+/*.mp3
+/*.mp4
+/*.wav
+/*.webm
+/*.mkv
+/*.m4a
+/*.flac
+/*.lrc
+
+# built songs: everything under web/public/data is local-only, except the
+# synthetic public-domain sample and the sample manifest
+/web/public/data/*
+!/web/public/data/sample/
+!/web/public/data/index.sample.json
+
+# --- node / python / tooling ------------------------------------------------
+web/node_modules/
+web/dist/
+preprocess/.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/settings.local.json
